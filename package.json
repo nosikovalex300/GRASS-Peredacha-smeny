@@ -1,6 +1,6 @@
 {
   "name": "grass-shift-handover",
-  "version": "1.7.12",
+  "version": "1.7.14",
   "description": "GRASS — Передача смены — площадки Ахтуба и Волжский: смены, передача, сводка, исполнители, вложения",
   "main": "main.js",
   "author": "GRASS",
@@ -8,7 +8,11 @@
   "scripts": {
     "start": "electron .",
     "dist:win": "electron-builder --win nsis --x64 --publish never",
-    "test": "node --test tests/shifts.test.js tests/stats.test.js tests/reglament.test.js tests/journal.test.js tests/comments.test.js tests/export.test.js"
+    "test": "node --test tests/shifts.test.js tests/stats.test.js tests/reglament.test.js tests/journal.test.js tests/comments.test.js tests/export.test.js",
+    "test:smoke": "node dev-tests/smoke-stand.js",
+    "test:e2e": "python -u dev-tests/e2e/tests_e2e.py .",
+    "test:e2e:visible": "powershell -NoProfile -ExecutionPolicy Bypass -File dev-tests/run-e2e-visible.ps1",
+    "test:live": "python dev-tests/live/live_check.py"
   },
   "devDependencies": {
     "electron": "^45.1.0",
@@ -23,7 +27,11 @@
     "files": [
       "index.html",
       "app.js",
+      "app-archive.js",
+      "app-history.js",
       "main.js",
+      "electron/**/*",
+      "app-format.js",
       "preload.js",
       "shifts.js",
       "stats.js",
@@ -41,6 +49,10 @@
       "ui-announce.js",
       "ui-bind.js",
       "ui-whatsnew.js",
+      "ui-health.js",
+      "ui-handover.js",
+      "ui-tablets.js",
+      "docs/ADMIN-IT.md",
       "styles.css",
       "package.json",
       "GRASS_icon.ico",

@@ -1,0 +1,23 @@
+Общая база на работе (терминал)
+================================
+
+Файл (только здесь, не рядом с программой):
+
+  C:\ProgramData\GRASS-Peredacha-smeny\grass-config.json
+
+Поля:
+  dataDir           — общая папка с grass.db и backups
+  admins            — учётки Windows БЕЗ домена (как echo %USERNAME%)
+  backupMirrorDir   — необязательно, вторая папка для копий
+
+Чтобы вы были администратором программы, ваша учётка должна быть в admins.
+Регистр не важен. Имя Ivanov.I — в файле пишите Ivanov или Ivanov.I (сравнивается часть после \).
+
+Быстрая установка на рабочем ПК (PowerShell):
+
+  cd путь\к\репозиторию\scripts
+  .\Install-GrassProgramDataConfig.ps1 -DataDir "D:\GRASS\data" -BackupMirrorDir "E:\GRASS-mirror"
+
+Скрипт добавит текущего пользователя в admins автоматически.
+
+Образец: grass-config.example.json (для ручного копирования).

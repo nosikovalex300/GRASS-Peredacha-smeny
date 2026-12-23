@@ -67,6 +67,21 @@ async function run(kind,build){
   else if(r&&!r.canceled)toast(`Не удалось сохранить: ${r?.error||'ошибка'}`);
 }
 let lastExport='';
+function tabletsExport(kind){
+  const data=window.grassTabletsExportData?.();
+  if(!data)return {title:'Планшеты',subtitle:'',tables:[],fname:'tablets'};
+  const title=kind==='handover'?'Бланк передачи планшетов':'Журнал планшетов';
+  const subtitle=`${data.shift} · ${siteName()} · ${new Date().toLocaleString('ru-RU')}`;
+  const tables=[
+    {name:'Сейчас',rows:[['№','Фамилия','Статус','Замечание'],...data.rows.map(r=>[r.n,r.holder,r.status,r.comment])]},
+    {name:'Не сданы',rows:[['№','На руках','Замечание'],...(data.outstanding.length?data.outstanding.map(r=>[r.n,r.holder,r.comment]):[['—','все сданы','']])]},
+    {name:'История',rows:[['Дата','Смена','Кто','Учётка','Планшет','Действие','Комментарий','Фото'],...data.history.map(h=>[h.at?new Date(h.at).toLocaleString('ru-RU'):'',h.shift,h.holder||h.author,h.osUser||'',h.n,h.action,h.comment||'',h.photoName||''])]}
+  ];
+  return {title,subtitle,tables,fname:E.fileName(`${title} ${siteName()} ${stamp()}`)};
+}
+$('tabletsXlsx')?.addEventListener('click',()=>run('xlsx',()=>tabletsExport('journal')));
+$('tabletsPdf')?.addEventListener('click',()=>run('pdf',()=>tabletsExport('journal')));
+$('tabletsHandoverPdf')?.addEventListener('click',()=>run('pdf',()=>tabletsExport('handover')));
 $('summaryXlsx')?.addEventListener('click',()=>run('xlsx',summaryExport));
 $('summaryPdf')?.addEventListener('click',()=>run('pdf',summaryExport));
 $('statsXlsx')?.addEventListener('click',()=>run('xlsx',statsExport));

@@ -63,7 +63,14 @@ jobs:
           node --check ui-announce.js
           node --check ui-whatsnew.js
           node --check ui-bind.js
+          node --check ui-health.js
+          node --check ui-handover.js
+          node --check ui-tablets.js
+          node --check app-format.js
           node --check app.js
+          node --check app-archive.js
+          node --check app-history.js
+          node --check electron/main.js
           if (-not (Test-Path 'img/background.webp')) { throw 'img folder not found' }
           if (-not (Test-Path 'index.html')) { throw 'index.html not found' }
           if (-not (Test-Path 'styles.css')) { throw 'styles.css not found' }

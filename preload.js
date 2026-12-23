@@ -32,6 +32,7 @@ const grassStorage = {
   sessionSet(name) { return ipcRenderer.sendSync('grass-session-set', String(name || '')); },
   // 1.7.3: результат проверки базы и места на диске.
   health() { return ipcRenderer.sendSync('grass-health'); },
+  checkHealthNow() { return ipcRenderer.sendSync('grass-admin-check-health-now'); },
   // 1.7.12: технолог закреплён за учёткой Windows (общая база с администраторами).
   bindState() { return ipcRenderer.sendSync('grass-bind-state'); },
   bindClaim(name) { return ipcRenderer.sendSync('grass-bind-claim', String(name || '')); },

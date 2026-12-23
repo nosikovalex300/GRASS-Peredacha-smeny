@@ -4,14 +4,14 @@ cd /d "%~dp0"
 
 chcp 65001 >nul
 
-title GRASS Release v1.7.12
+title GRASS Release v1.7.14
 
 echo ============================================================
-echo GRASS - RELEASE v1.7.12
+echo GRASS - RELEASE v1.7.14
 echo ============================================================
 echo.
 echo This script uploads the current project folder to GitHub.
-echo GitHub Actions will build the Windows installer and publish Release v1.7.12.
+echo GitHub Actions will build the Windows installer and publish Release v1.7.14.
 echo.
 
 where git >nul 2>&1
@@ -63,9 +63,9 @@ if not exist "img\background.webp" (
 
 where node >nul 2>&1
 if not errorlevel 1 (
-  node -e "const p=require('./package.json'); if(p.version!=='1.7.12'){console.error('Wrong package version: '+p.version);process.exit(1)}"
+  node -e "const p=require('./package.json'); if(p.version!=='1.7.14'){console.error('Wrong package version: '+p.version);process.exit(1)}"
   if errorlevel 1 (
-    echo ERROR: package.json version must be 1.7.12.
+    echo ERROR: package.json version must be 1.7.14.
     echo.
     pause
     exit /b 1
@@ -203,6 +203,51 @@ if not errorlevel 1 (
     pause
     exit /b 1
   )
+  node --check ui-health.js
+  if errorlevel 1 (
+    echo ERROR: ui-health.js syntax check failed.
+    pause
+    exit /b 1
+  )
+  node --check ui-handover.js
+  if errorlevel 1 (
+    echo ERROR: ui-handover.js syntax check failed.
+    pause
+    exit /b 1
+  )
+  node --check ui-tablets.js
+  if errorlevel 1 (
+    echo ERROR: ui-tablets.js syntax check failed.
+    echo.
+    pause
+    exit /b 1
+  )
+  node --check app-archive.js
+  if errorlevel 1 (
+    echo ERROR: app-archive.js syntax check failed.
+    pause
+    exit /b 1
+  )
+  node --check app-history.js
+  if errorlevel 1 (
+    echo ERROR: app-history.js syntax check failed.
+    pause
+    exit /b 1
+  )
+  node --check app-format.js
+  if errorlevel 1 (
+    echo ERROR: app-format.js syntax check failed.
+    echo.
+    pause
+    exit /b 1
+  )
+  node --check electron/main.js
+  if errorlevel 1 (
+    echo ERROR: electron/main.js syntax check failed.
+    echo.
+    pause
+    exit /b 1
+  )
   echo Running logic tests: shifts, statistics, reglament, journal, comments, export...
   call npm test
   if errorlevel 1 (
@@ -239,7 +284,7 @@ if errorlevel 1 goto GIT_ERROR
 
 git diff --cached --quiet
 if errorlevel 1 (
-  git commit -m "Release v1.7.12"
+  git commit -m "Release v1.7.14"
   if errorlevel 1 goto GIT_ERROR
 ) else (
   echo No new local changes. Continuing.
@@ -251,23 +296,23 @@ git push -f origin HEAD:main
 if errorlevel 1 goto PUSH_ERROR
 
 echo.
-echo Updating tag v1.7.12...
-git tag -f v1.7.12 -m "GRASS Release v1.7.12"
+echo Updating tag v1.7.14...
+git tag -f v1.7.14 -m "GRASS Release v1.7.14"
 if errorlevel 1 goto GIT_ERROR
 
-git push -f origin v1.7.12
+git push -f origin v1.7.14
 if errorlevel 1 goto PUSH_ERROR
 
 echo.
 echo ============================================================
-echo RELEASE v1.7.12 HAS BEEN SENT TO GITHUB.
+echo RELEASE v1.7.14 HAS BEEN SENT TO GITHUB.
 echo ============================================================
 echo.
 echo Actions:
 echo https://github.com/nosikovalex300/GRASS-Peredacha-smeny/actions
 echo.
 echo Release:
-echo https://github.com/nosikovalex300/GRASS-Peredacha-smeny/releases/tag/v1.7.12
+echo https://github.com/nosikovalex300/GRASS-Peredacha-smeny/releases/tag/v1.7.14
 echo.
 echo The window will stay open. Press any key to close.
 pause

@@ -16,7 +16,8 @@
   Z-тесты — 1.7.11: вёрстка, ничего не пропало, 10 копий, проверка копий, мягкое обновление, подпункты, объявления, «Слежу», «Что нового».
   L-тесты — 1.7.11: база прошлой версии и откат на неё (только с --prev <папка прошлой версии>).
 
-Запуск: python3 -I tests_e2e.py <папка приложения> [фильтр по имени] [--base161 <папка 1.6.1>] [--prev <папка прошлой версии>]
+Запуск: python3 -I tests_e2e.py <папка приложения> [фильтр] [--headed] [--slowmo <мс>] [--base161 …] [--prev …]
+  --headed — окно Chromium на экране; --slowmo 80 — замедление кликов (удобно смотреть).
 """
 import json
 import os
@@ -183,12 +184,12 @@ def r07_technologists_add_remove(s):
 def r08_backup_and_restore(s):
     s.open('2026-10-21T10:00:00')
     s.create_task('До бэкапа')
-    s.page.click('nav [data-screen="settings"]')
+    go_health(s)
     s.page.click('#createBackupBtn')
     s.page.wait_for_function("document.getElementById('backupStatus').textContent.includes('Создано')")
     name = s.page.inner_text('#backupStatus').replace('Создано:', '').strip()
     s.create_task('После бэкапа')
-    s.page.click('nav [data-screen="settings"]')
+    go_health(s)
     s.page.click('#restoreFromBackupBtn')
     s.page.wait_for_selector('#restoreDbDlg[open]')
     s.page.select_option('#restoreDbSelect', name)
@@ -1720,7 +1721,7 @@ def h06_mirror_folder_db_and_attachments(s):
     stored = s.ev("db.tasks[0].attachments[0].stored")
     mirror = tempfile.mkdtemp(prefix='grass-mirror-')
     json.dump([mirror], open(os.path.join(s.user_data, '__pick.json'), 'w'))
-    p.click('nav [data-screen="settings"]')
+    go_health(s)
     p.click('#mirrorChoose')
     assert wait_until(lambda: 'Последняя копия' in p.inner_text('#mirrorStatus')), p.inner_text('#mirrorStatus')
     root = os.path.join(mirror, 'GRASS-backup')
@@ -1744,7 +1745,7 @@ def h06_mirror_folder_db_and_attachments(s):
     # вторая папка недоступна (вместо папки — файл): предупреждение, работа продолжается
     bad = os.path.join(s.user_data, 'не-папка'); open(bad, 'w').write('x')
     s.ev("v=>grassStorage.setItem('backupMirrorDir',v)", bad)
-    s.page.click('nav [data-screen="settings"]'); s.page.click('#mirrorNow')
+    go_health(s); s.page.click('#mirrorNow')
     assert wait_until(lambda: 'Не удалось скопировать' in s.page.inner_text('#mirrorStatus')), s.page.inner_text('#mirrorStatus')
     s.create_task('Работаю дальше')
     assert sql(s, "SELECT COUNT(*) FROM tasks")[0][0] == 2
@@ -2128,7 +2129,7 @@ def s10_purge_files_of_cleared_archive(s):
     keep = s.ev("db.tasks.find(t=>t.text==='Оставлю').attachments[0].stored")
     for name in ('Очищу', 'Оставлю'):
         tid = s.task_id(name); p.click(f'#tasks .task[data-id="{tid}"] .task-delete'); p.click('#deleteConfirm')
-    p.click('nav [data-screen="settings"]')
+    go_health(s)
     assert wait_until(lambda: 'КБ' in p.inner_text('#dbInfoAttach')), p.inner_text('#dbInfoAttach')
     assert p.inner_text('#purgeAttachCount') == 'нет' and p.is_disabled('#purgeAttachBtn')
     # восстановим «Оставлю», очистим архив — останется одна очищенная задача с файлом
@@ -2136,6 +2137,7 @@ def s10_purge_files_of_cleared_archive(s):
     p.click(f'[data-restore="{s.ev("db.archive.find(t=>t.text===\'Оставлю\').id")}"]'); p.click('#restoreForm button.add')
     p.click('nav [data-screen="settings"]')
     p.click('#clearArchiveBtn'); p.click('#clearArchiveConfirm')
+    go_health(s)
     assert wait_until(lambda: p.inner_text('#purgeAttachCount').startswith('1 файл')), p.inner_text('#purgeAttachCount')
     manual_before = len(backups_of(s, 'manual'))
     p.click('#purgeAttachBtn')
@@ -2199,7 +2201,7 @@ def u02_restore_old_backup_inside_17(s, base161=None):
     s.app_dir = base161
     s.open('2026-10-20T10:00:00')
     s.create_task('Была в бэкапе 1.6.1')
-    s.page.click('nav [data-screen="settings"]')
+    go_health(s)
     s.page.click('#createBackupBtn')
     s.page.wait_for_function("document.getElementById('backupStatus').textContent.includes('Создано')")
     name = s.page.inner_text('#backupStatus').replace('Создано:', '').strip()
@@ -2207,7 +2209,7 @@ def u02_restore_old_backup_inside_17(s, base161=None):
     s.app_dir = new_app
     s.open('2026-10-21T10:00:00')
     s.create_task('Сделана в 1.7')
-    s.page.click('nav [data-screen="settings"]')
+    go_health(s)
     s.page.click('#restoreFromBackupBtn')
     s.page.wait_for_selector('#restoreDbDlg[open]')
     s.page.select_option('#restoreDbSelect', name)
@@ -2377,7 +2379,7 @@ def d07_nothing_lost_from_174(s):
     assert not missing, 'пропали: ' + ', '.join(missing)
     # 1.7.6: добавлен раздел «Журнал» (после «Задачи»), прежние разделы на месте и в том же порядке
     screens = s.ev("[...document.querySelectorAll('#sidebar nav [data-screen]')].map(b=>b.dataset.screen)")
-    assert [x for x in screens if x != 'journal'] == ['tasks', 'history', 'stats', 'archive', 'settings'], screens
+    assert [x for x in screens if x not in ('journal', 'health')] == ['tasks', 'history', 'stats', 'archive', 'settings'], screens
     for i in ('addBtn', 'techBtn', 'shiftBtn', 'changeSiteBtn', 'siteBadge'):
         assert s.ev("i=>!!document.getElementById(i).closest('#sidebar')", i), i
     for i in ('search', 'priorityFilter', 'shiftFilter', 'techFilter', 'handoverBox', 'pendingBox'):
@@ -3403,6 +3405,12 @@ def screens_of(s):
     return s.ev("[...document.querySelectorAll('#sidebar nav [data-screen]')].map(b=>b.dataset.screen)")
 
 
+def go_health(s):
+    """1.7.13: копии базы, зеркало и сведения о данных — на экране «Здоровье», не в Настройках."""
+    s.page.click('nav [data-screen="health"]')
+    s.page.wait_for_selector('#screen-health.active')
+
+
 @test('Z')
 def z01_layout_three_widths(s):
     """Все экраны на 1280, 1600 и 1920 px: текст не наезжает на текст, нет горизонтальной прокрутки.
@@ -3439,7 +3447,7 @@ def z02_nothing_lost_from_1710(s):
         have |= set(s.ev("[...document.querySelectorAll('[id]')].map(e=>e.id)"))
     missing = [i for i in want if i not in have]
     assert not missing, 'пропали: ' + ', '.join(missing)
-    assert screens_of(s) == ['tasks', 'journal', 'history', 'stats', 'archive', 'settings'], screens_of(s)
+    assert screens_of(s) == ['tasks', 'journal', 'history', 'stats', 'archive', 'health', 'settings'], screens_of(s)
     # каждый файл, который грузит окно, попадает в установщик (список files в package.json — явный)
     files = json.load(open(os.path.join(s.app_dir, 'package.json'), encoding='utf-8'))['build']['files']
     html = open(os.path.join(s.app_dir, 'index.html'), encoding='utf-8').read()
@@ -3516,7 +3524,7 @@ def backups_dir(s):
 
 
 def check_backup_now(s):
-    s.page.click('nav [data-screen="settings"]')
+    go_health(s)
     s.page.click('#checkBackupBtn')
     s.page.wait_for_function("!document.getElementById('dbInfoBackupCheck').textContent.includes('Проверяем')")
     return s.page.inner_text('#dbInfoBackupCheck')
@@ -3529,6 +3537,7 @@ def z04_backup_check_daily_and_by_button(s):
     s.open('2026-10-21T10:00:00')
     s.create_task('Есть в копии')
     assert 'grass-daily-' in check_backup_now(s) and '✓ цела' in s.page.inner_text('#dbInfoBackupCheck')   # дневная копия при запуске уже проверена
+    go_health(s)
     s.page.click('#createBackupBtn')
     s.page.wait_for_function("document.getElementById('backupStatus').textContent.includes('Создано')")
     name = s.page.inner_text('#backupStatus').replace('Создано:', '').strip()
@@ -3543,7 +3552,7 @@ def z04_backup_check_daily_and_by_button(s):
     assert s.ev("document.getElementById('dbInfoBackupCheck').classList.contains('bad')")
     # результат проверки хранится в базе: после перезапуска «Состояние» показывает его же
     s.open('2026-10-21T10:30:00')
-    s.page.click('nav [data-screen="settings"]'); s.page.click('#refreshDbInfoBtn')
+    go_health(s); s.page.click('#refreshDbInfoBtn')
     s.page.wait_for_function("document.getElementById('dbInfoBackupCheck').textContent.startsWith('⚠')")
     # следующий день (main.js на стенде живёт по настоящим часам — день сбрасываем в базе, как в тестах H):
     # новая дневная копия проверена сама — снова «цела», плашки нет
@@ -3551,7 +3560,7 @@ def z04_backup_check_daily_and_by_button(s):
     con = sqlite3.connect(db_file(s)); con.execute("UPDATE app_meta SET value='2000-01-01' WHERE key='daily_backup_date'"); con.commit(); con.close()
     s.open('2026-10-22T10:00:00')
     s.page.wait_for_timeout(1500)                              # дневная работа идёт сразу после запуска
-    s.page.click('nav [data-screen="settings"]'); s.page.click('#refreshDbInfoBtn')
+    go_health(s); s.page.click('#refreshDbInfoBtn')
     s.page.wait_for_function("document.getElementById('dbInfoBackupCheck').textContent.startsWith('✓')")
     assert 'grass-daily-' in s.page.inner_text('#dbInfoBackupCheck')
     assert not s.page.is_visible('#grass-health')
@@ -3886,7 +3895,7 @@ def e00_nothing_lost_from_1711(s):
         have |= set(s.ev("[...document.querySelectorAll('[id]')].map(e=>e.id)"))
     missing = [i for i in want if i not in have]
     assert not missing, 'пропали: ' + ', '.join(missing)
-    assert screens_of(s) == ['tasks', 'journal', 'history', 'stats', 'archive', 'settings'], screens_of(s)
+    assert screens_of(s) == ['tasks', 'journal', 'history', 'stats', 'archive', 'health', 'settings'], screens_of(s)
 
 
 @test('E')
@@ -4117,28 +4126,29 @@ def e06_admin_only_actions(s):
     made = a.page.evaluate("async()=>await grassAdmin.createBackup()")   # копию делать может каждый
     assert made['ok'], made
     a.create_task('После копии')
-    # восстановление из Настроек: кнопка есть, main.js отказывает
+    # восстановление: main.js отказывает не-админу (экран «Здоровье» в терминале ему не показывают — проверяем API и UI в DOM).
     p = a.page
-    p.click('nav [data-screen="settings"]')
-    p.click('#restoreFromBackupBtn')
+    r = bridge_invoke(a, 'grass-admin-restore-backup', made['name'])
+    assert not r['ok'] and r['adminOnly'], r
+    p.evaluate("()=>document.getElementById('restoreFromBackupBtn')?.click()")
     p.wait_for_selector('#restoreDbDlg[open]')
     p.select_option('#restoreDbSelect', made['name'])
     p.click('#restoreDbConfirm')
-    assert wait_until(lambda: 'только администратор' in p.inner_text('#updateStatus')), p.inner_text('#updateStatus')
-    r = bridge_invoke(a, 'grass-admin-restore-backup', made['name'])
-    assert not r['ok'] and r['adminOnly'], r
+    assert wait_until(lambda: 'только администратор' in (p.inner_text('#backupStatus') + p.inner_text('#updateStatus'))), p.inner_text('#backupStatus')
     assert sorted(x[0] for x in ssql(a, "SELECT text FROM tasks")) == ['Есть в копии', 'После копии']
     r = bridge_invoke(a, 'grass-admin-purge-cleared-attachments')
     assert not r['ok'] and r['adminOnly'] and 'ivanov' in r['error'], r
     # вторая папка из файла настройки
     p.keyboard.press('Escape')
-    p.click('#refreshDbInfoBtn')
-    assert wait_until(lambda: mirror in p.inner_text('#mirrorDirText') and 'задана администратором' in p.inner_text('#mirrorDirText')), p.inner_text('#mirrorDirText')
+    info = a.page.evaluate("async()=>await grassAdmin.getDatabaseInfo()")
+    assert info.get('mirrorDir') == os.path.abspath(mirror) and info.get('mirrorFromConfig') and not info.get('admin'), info
     r = bridge_sync(a, 'grass-db-set', 'backupMirrorDir', 'C:\\elsewhere')
     assert not r['ok'] and 'grass-config.json' in r['error'], r
-    p.click('#mirrorClear')
-    assert wait_until(lambda: 'grass-config.json' in p.inner_text('#mirrorStatus')), p.inner_text('#mirrorStatus')
-    p.click('#mirrorNow')
+    # 1.7.13: блок зеркала на экране «Здоровье» только у админа — отключение и копия через API (main.js так же).
+    r = bridge_sync(a, 'grass-db-set', 'backupMirrorDir', '')
+    assert not r['ok'] and 'grass-config.json' in r['error'], r
+    r = a.page.evaluate("async()=>await grassAdmin.mirrorNow()")
+    assert r.get('ok'), r
     assert wait_until(lambda: os.path.isdir(os.path.join(mirror, 'GRASS-backup', 'db')) and os.listdir(os.path.join(mirror, 'GRASS-backup', 'db')))
     info = a.page.evaluate("async()=>await grassAdmin.getDatabaseInfo()")
     assert info['mirrorDir'] == os.path.abspath(mirror) and info['mirrorFromConfig'] and not info['admin'], info
@@ -4239,7 +4249,10 @@ def e08_config_only_from_programdata(s):
     assert not s.ev("GRASS_MODE.shared"), 'подложенный рядом с exe файл настройки сработал'
     s.create_task('Дома')
     assert os.path.exists(db_file(s)) and not os.path.exists(os.path.join(data, 'grass.db'))
-    src = open(os.path.join(s.app_dir, 'main.js'), encoding='utf-8').read()
+    src_path = os.path.join(s.app_dir, 'electron', 'main.js')
+    if not os.path.exists(src_path):
+        src_path = os.path.join(s.app_dir, 'main.js')
+    src = open(src_path, encoding='utf-8').read()
     assert "'C:\\\\ProgramData\\\\GRASS-Peredacha-smeny\\\\grass-config.json'" in src
     assert "getPath('exe')" not in src, 'main.js снова ищет настройку рядом с exe'
     # переменные окружения — только через TEST_ENV (у установленной программы он пустой)
@@ -4383,27 +4396,70 @@ def l02_shared_bound_base_rollback(s, prev=None):
     assert dict(ssql(a, "SELECT text, os_user FROM task_history WHERE action='Создана задача'")) == {'Новая версия': 'ivanov', 'Старая версия': ''}
 
 
+def _e2e_out():
+    """Построчный вывод в PowerShell/cmd (без буфера и с читаемой кириллицей)."""
+    if hasattr(sys.stdout, 'reconfigure'):
+        try:
+            sys.stdout.reconfigure(encoding='utf-8', errors='replace', line_buffering=True)
+        except Exception:
+            pass
+
+
+def _e2e_line(kind, name, ok, msg, dt):
+    mark = ('OK' if ok else 'FAIL') if os.name == 'nt' else ('✅' if ok else '❌')
+    tail = '' if ok else ' — ' + msg
+    print(f'{mark} {kind} {name} ({dt:.1f}s){tail}', flush=True)
+
+
+def _e2e_plan(app, flt, base161, prev):
+    plan = []
+    for kind, fn in TESTS:
+        name = fn.__name__
+        if flt and flt not in name and flt != kind:
+            continue
+        if kind == 'U' and not base161:
+            continue
+        if kind == 'L' and not prev:
+            continue
+        plan.append((kind, fn))
+    return plan
+
+
 def main():
+    _e2e_out()
     args = sys.argv[1:]
+    headed = '--headed' in args
+    if headed:
+        args.remove('--headed')
+    slowmo = 0
+    if '--slowmo' in args:
+        i = args.index('--slowmo'); slowmo = max(0, int(args[i + 1])); del args[i:i + 2]
     base161 = None
     if '--base161' in args:
         i = args.index('--base161'); base161 = args[i + 1]; del args[i:i + 2]
     prev = None                                     # 1.7.11: папка прошлой версии для тестов L
     if '--prev' in args:
         i = args.index('--prev'); prev = os.path.abspath(args[i + 1]); del args[i:i + 2]
+    if not args:
+        print('Укажите папку приложения, например: python tests_e2e.py .', flush=True)
+        sys.exit(2)
     app = os.path.abspath(args[0])
     flt = args[1] if len(args) > 1 else ''
+    plan = _e2e_plan(app, flt, base161, prev)
+    if not plan:
+        print('Нет тестов по фильтру.', flush=True)
+        sys.exit(1)
+    mode = 'окно Chromium на экране' if headed else 'Chromium в фоне (быстрее)'
+    if slowmo:
+        mode += f', пауза {slowmo} мс'
+    print(f'e2e: {len(plan)} тест(ов), {mode}, приложение {app}' + (f', фильтр «{flt}»' if flt else ''), flush=True)
+    print('Старт… (каждый тест ~1–15 с, полный прогон ~8–10 мин)', flush=True)
     results = []
     with sync_playwright() as p:
-        browser = p.chromium.launch()
-        for kind, fn in TESTS:
+        browser = p.chromium.launch(headless=not headed, slow_mo=slowmo or None)
+        for n, (kind, fn) in enumerate(plan, 1):
             name = fn.__name__
-            if flt and flt not in name and flt != kind:
-                continue
-            if kind == 'U' and not base161:
-                continue
-            if kind == 'L' and not prev:
-                continue
+            print(f'[{n}/{len(plan)}] {kind} {name}…', flush=True)
             s = Stand(browser, app, tempfile.mkdtemp(prefix='grass-ud-'))
             t0 = time.time()
             try:
@@ -4415,21 +4471,29 @@ def main():
                     bad = [e for e in st['mainErrors'] if 'ExperimentalWarning' not in e]
                     if bad:
                         raise AssertionError('ошибки main.js: ' + '; '.join(bad[:3]))
-                results.append((kind, name, True, '', time.time() - t0))
+                row = (kind, name, True, '', time.time() - t0)
+                results.append(row)
+                _e2e_line(*row)
             except Exception as e:
                 msg = str(e) or f'{e.__class__.__name__} (строка {traceback.extract_tb(e.__traceback__)[-1].lineno})'
                 if not isinstance(e, AssertionError):
                     msg = traceback.format_exc(limit=2).strip().splitlines()[-1]
-                results.append((kind, name, False, msg[:900], time.time() - t0))
+                row = (kind, name, False, msg[:900], time.time() - t0)
+                results.append(row)
+                _e2e_line(*row)
             finally:
-                s.close()
-        browser.close()
-    for kind, name, ok, msg, dt in results:
-        print(f"{'✅' if ok else '❌'} {kind} {name} ({dt:.1f}s){'' if ok else ' — ' + msg}")
+                try:
+                    s.close()
+                except Exception:
+                    pass
+        try:
+            browser.close()
+        except Exception:
+            pass
     by = {}
     for kind, _, ok, _, _ in results:
         by.setdefault(kind, [0, 0])[0 if ok else 1] += 1
-    print('ИТОГ: ' + ', '.join(f'{k}: прошло {v[0]}, упало {v[1]}' for k, v in sorted(by.items())))
+    print('ИТОГ: ' + ', '.join(f'{k}: прошло {v[0]}, упало {v[1]}' for k, v in sorted(by.items())), flush=True)
     sys.exit(0 if all(r[2] for r in results) else 1)
 
 

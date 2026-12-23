@@ -204,7 +204,6 @@ function placeTask(state,t){
   if(i<0)i=db.tasks.length;
   db.tasks.splice(i,0,t);
 }
-function hhmm(v){const d=parseStoredDate?.(v)||new Date(v);return d&&!isNaN(d)?d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'';}
 function whoChanged(t){return `${t?.lastActionBy||'другой технолог'}${t?.lastActionAt?` в ${hhmm(t.lastActionAt)}`:''}`;}
 // Задачу успели изменить другие: показываем версию из базы, а несохранённые события этой задачи убираем.
 function resolveConflicts(conflicts,patch){
@@ -293,15 +292,7 @@ function syncStatsArchive(){
   db.statsArchive=[...map.values()];
 }
 syncStatsArchive();
-function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]))}
-function now(){let d=new Date(),weekday=d.toLocaleDateString('ru-RU',{weekday:'long'});weekday=weekday.charAt(0).toUpperCase()+weekday.slice(1);return {d,ds:d.toLocaleDateString('ru-RU'),weekday,ts:d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'}),iso:d.toISOString(),short:d.toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}}
-// 1.7: даты хранятся полностью (ISO, с годом); на экране — привычное «30.12, 10:00».
-const ISO_DATE_RE=/^\d{4}-\d{2}-\d{2}T/;
-function fmtShort(v){
-  if(!v)return '';
-  if(ISO_DATE_RE.test(String(v))){const d=new Date(v);if(!isNaN(d))return d.toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});}
-  return String(v);
-}
+// esc, now, fmtShort, сроки: app-format.js
 let lastEventMs=0;
 // Уникальное и растущее время события: порядок истории не зависит от совпадения миллисекунд.
 // Время события: строго по возрастанию, чтобы два события в одну миллисекунду не путались местами.
@@ -335,26 +326,6 @@ function sortHistory(){
   lastEventMs=Math.max(lastEventMs,db.history.reduce((m,h)=>Math.max(m,histMs(h)),0));
 }
 if(Array.isArray(db.history))sortHistory();
-function deadlineText(value,stopAt){
-  if(!value)return '';
-  let d=new Date(value),n=stopAt?new Date(stopAt):new Date(),diff=d-n;
-  if(isNaN(d))return '';
-  let date=d.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric'}),time=d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
-  if(diff<=0){
-    let m=Math.floor(Math.abs(diff)/60000),days=Math.floor(m/1440);m%=1440;let h=Math.floor(m/60),min=m%60;
-    let parts=[];if(days)parts.push(days+' '+plural(days,'день','дня','дней'));if(h)parts.push(h+' '+plural(h,'час','часа','часов'));if(min||!parts.length)parts.push(min+' '+plural(min,'минуту','минуты','минут'));
-    return {text:'Просрочено на '+parts.join(' '),overdue:true};
-  }
-  let m=Math.floor(diff/60000),days=Math.floor(m/1440);m%=1440;let h=Math.floor(m/60),min=m%60;
-  let parts=[];if(days)parts.push(days+' '+plural(days,'день','дня','дней'));if(h)parts.push(h+' '+plural(h,'час','часа','часов'));if(min||!parts.length)parts.push(min+' '+plural(min,'минуту','минуты','минут'));
-  return {text:'Срок: '+date+' '+time+' (через '+parts.join(' ')+')',soon:diff<24*60*60*1000,urgent:diff<2*60*60*1000};
-}
-// 1.7.8: длительность словами — «2 дня 3 часа 5 минут».
-function durationText(ms){
-  let m=Math.floor(Math.abs(ms)/60000),days=Math.floor(m/1440);m%=1440;let h=Math.floor(m/60),min=m%60;
-  let parts=[];if(days)parts.push(days+' '+plural(days,'день','дня','дней'));if(h)parts.push(h+' '+plural(h,'час','часа','часов'));if(min||!parts.length)parts.push(min+' '+plural(min,'минуту','минуты','минут'));
-  return parts.join(' ');
-}
 // 1.7.8: срок в записи истории — на момент этого события, а не на сейчас (раньше у давно выполненной
 // задачи «Просрочено на …» росло каждый день). У выполненной — «выполнена в срок» или «с опозданием на …»
 // по моменту выполнения; у открытой — «на тот момент просрочено на …», если срок уже прошёл.
@@ -377,13 +348,6 @@ function historyCardDeadlineHtml(latest){
   return t&&t.status!=='Выполнена'&&t.deadline===latest.deadline?deadlineHtml(t.deadline,t.deadlineStoppedAt):eventDeadlineHtml(latest);
 }
 function restoredLine(t){return t&&t.restoredAt?`<p class="restored-line">↻ Восстановлена: ${esc(fmtShort(t.restoredAt))} · ${esc(t.restoredBy||'')}${t.restoredShift?` · смена ${esc(t.restoredShift)}`:''}</p>`:'';}
-function deadlineHtml(value,stopAt){let x=deadlineText(value,stopAt);return x?`<p class="deadline ${x.overdue?'overdue':x.urgent?'urgent':x.soon?'soon':''}">⏱ ${esc(x.text)}</p>`:''}
-
-function fmtDeadlineValue(v){
-  if(!v)return 'без срока';
-  const d=new Date(v);if(isNaN(d))return String(v);
-  return d.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric'})+' '+d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
-}
 function fieldChanges(a,b){
   const out=[],cut=v=>{v=String(v||'');return v.length>80?v.slice(0,77)+'…':v;};
   if((a.text||'')!==(b.text||''))out.push({field:'text',from:a.text||'',to:b.text||'',text:`Текст: «${cut(a.text)}» → «${cut(b.text)}»`});
@@ -529,24 +493,8 @@ function render(){
       ;
   });
 
-  let incoming=db.tasks.filter(t=>t.toShift===shift&&t.status==='Передать по смене');
-  const returnedLine=t=>t.returnComment?`<span class="handover-returned">↩ Вернул ${esc(t.returnedBy||'')}, смена ${esc(t.returnedShift||'')}: ${esc(t.returnComment)}</span>`:'';
-  $('handoverBox').style.display=incoming.length?'block':'none';
-  $('handoverBox').innerHTML=incoming.length
-    ? `<h3>🔔 Вам передали ${incoming.length} ${plural(incoming.length,'задачу','задачи','задач')}</h3>
-       <div class="handover-from">От смены ${esc([...new Set(incoming.map(t=>t.fromShift||t.shift))].join(', '))}</div>
-       ${incoming.map(t=>`<div class="handover-row"><div class="handover-item" data-id="${t.id}"><b>${esc(t.text)}</b><span>${esc(t.author)} · ${esc(fmtShort(t.date))}</span>${returnedLine(t)}</div><div class="handover-actions"><button type="button" class="handover-accept-one" data-accept-one="${t.id}">✓ Принять</button><button type="button" class="handover-return" data-return="${t.id}">↩ Вернуть</button></div></div>`).join('')}
-       <button type="button" id="acceptHandover" class="handover-accept">✓ Принять все</button>`
-    : '';
-  // 1.7.3: передачи, которые ещё никто не принял, видны всем сменам (кроме той, что передала).
   const pending=db.tasks.filter(t=>t.status==='Передать по смене'&&t.toShift&&t.toShift!==shift&&(t.fromShift||t.shift)!==shift);
-  $('pendingBox').style.display=pending.length?'block':'none';
-  $('pendingBox').innerHTML=pending.length
-    ? `<h3>⚠ Не принятые передачи: ${pending.length}</h3>
-       <div class="handover-from">Их пока не приняла смена-получатель. Можно принять за себя — в истории будет видно, вместо какой смены.</div>
-       ${pending.map(t=>{const w=handoverWait(t);return `<div class="handover-row"><div class="handover-item" data-id="${t.id}"><b>${esc(t.text)}</b><span class="${w.late?'late':''}">Смена ${esc(t.fromShift||t.shift)} → смена ${esc(t.toShift)} · ${esc(w.text)}</span>${returnedLine(t)}</div><div class="handover-actions"><button type="button" class="handover-accept-one" data-accept-instead="${t.id}">✓ Принять за себя</button></div></div>`;}).join('')}`
-    : '';
-
+  window.grassRenderHandoverUi?.();
   // 1.7.5: группы — «Просрочено», «Скоро срок», остальные; выполненные свёрнуты в конце.
   const groups={over:[],soon:[],rest:[],done:[]};
   for(const t of a){
@@ -592,7 +540,8 @@ function render(){
     c.classList.toggle('zero',n===0);
     c.classList.toggle('pulse',c.dataset.dashFilter==='overdue'&&n>0);
   });
-  if($('navTasksBadge')){$('navTasksBadge').hidden=!incoming.length;$('navTasksBadge').textContent=incoming.length;}
+  const incomingN=db.tasks.filter(t=>t.toShift===shift&&t.status==='Передать по смене').length;
+  if($('navTasksBadge')){$('navTasksBadge').hidden=!incomingN;$('navTasksBadge').textContent=incomingN;}
 
   // 1.7.5: совсем пусто (нет задач и передач) — заглушка с кнопкой; задачи есть, но фильтр ничего не нашёл — короткая строка.
   const nothing=!db.tasks.length&&!pending.length;
@@ -1043,7 +992,21 @@ $('addTechnologist')?.addEventListener('click',()=>{
 });
 $('newTechnologist')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('addTechnologist')?.click();}});
 renderSettingsTechnologists();$('search').oninput=render;
-setInterval(render,30000);
+let lastRenderTick='';
+function deadlineBuckets(){
+  return db.tasks.map(t=>{
+    if(t.status==='Выполнена'||!t.deadline)return '';
+    const d=deadlineText(t.deadline,t.deadlineStoppedAt);
+    return t.id+':'+(d?.overdue?'o':d?.urgent?'u':d?.soon?'s':'n');
+  }).join(',');
+}
+function renderTick(){
+  const sig=[db.tasks.length,db.history.length,shift,technologist,dashboardFilter,deadlineBuckets(),window.grassTabletsOutstandingWarn?.()||0].join('|');
+  if(sig===lastRenderTick){window.grassTabletsTick?.();return;}
+  lastRenderTick=sig;
+  render();
+}
+setInterval(renderTick,30000);
 
 // 1.7.4: свои окна вместо системных confirm/alert. Возвращает true, если нажали основную кнопку.
 let askResolve=null;
@@ -1076,57 +1039,6 @@ function closeDeleteDialog(){
 $('deleteCancel').onclick=()=>closeDeleteDialog();
 $('deleteConfirm').onclick=()=>{ if(deleteId!==null){ const id=deleteId; closeDeleteDialog(); archiveTask(id); } };
 
-function autoArchiveCompleted(){
-  if(!autoArchiveEnabled)return false;
-  const cutoff=Date.now()-autoArchiveDays*86400000;
-  let changed=false;
-  const keep=[];
-  for(const task of db.tasks){
-    if(task.status==='Выполнена'){
-      // 1.7.1: срок считается от момента, когда задача стала «Выполненной», в том числе при создании.
-      const completedAt=completedAtOf(task)||parseStoredDate(task.lastActionAt);
-      if(completedAt && completedAt.getTime()<=cutoff){
-        const n=now();
-        const dutyShift=activeShiftAt(n.d)||task.shift||'';   // 1.7.8: смена, которая работала в момент архивации, а не смена создания
-        task.archivedAt=n.iso;
-        task.archivedBy='Автоматически';
-        task.archivedShift=dutyShift;
-        task.archivedFromStatus=task.status;
-        task.lastActionBy='Система';
-        task.lastActionShift=dutyShift;
-        task.lastActionAt=n.iso;
-        db.archive.unshift(task);
-        db.history.unshift({id:crypto.randomUUID(),taskId:task.id,text:task.text,action:'Задача автоматически перемещена в архив',details:`Автоматическая архивация через ${autoArchiveDays} дней после выполнения`,...(()=>{const at=eventIso(n.d);return {when:at,at};})(),author:'Система',shift:dutyShift,comment:task.comment||'',v:17,deadline:task.deadline||'',status:task.status||''});
-        changed=true;
-        continue;
-      }
-    }
-    keep.push(task);
-  }
-  if(changed){db.tasks=keep;syncStatsArchive();conflictQuiet=true;try{save();}finally{conflictQuiet=false;}}
-  return changed;
-}
-
-function archiveTask(id){
-  let idx=db.tasks.findIndex(x=>String(x.id)===String(id));
-  if(idx<0)return;
-  let task=db.tasks[idx];
-  let n=now();
-  task.archivedAt=n.iso;
-  task.archivedBy=technologist;
-  task.archivedShift=shift;
-  task.archivedFromStatus=task.status;
-  task.lastActionBy=technologist;
-  task.lastActionShift=shift;
-  task.lastActionAt=n.iso;
-  db.tasks.splice(idx,1);
-  db.archive.unshift(task);
-  db.history.unshift({id:crypto.randomUUID(),taskId:task.id,text:task.text,action:'Задача перемещена в архив',details:`Удалил: ${technologist}, смена ${shift}`,...(()=>{const at=eventIso(n.d);return {when:at,at};})(),author:technologist,shift:shift,comment:task.comment||'',v:17,deadline:task.deadline||'',status:task.status||''});
-  syncStatsArchive();
-  save();
-  render();renderHistory();renderStats();renderArchive();syncArchiveClearState();
-}
-
 $('tasks').onclick=e=>{
   // 1.7.12: кнопка «в архив» без встроенного onclick (его запрещает защита окна, CSP)
   const del=e.target.closest('.task-delete[data-delete]');
@@ -1146,67 +1058,6 @@ $('tasks').onkeydown=e=>{
   }
 };
 
-
-function renderArchive(){
-  let items=db.archive||[];
-  const shown=items.slice(0,archiveLimit);
-  $('archive').innerHTML=items.length ? `<div class="archive-grid">${shown.map(t=>{
-    let histCount=taskHistoryNewestFirst(t.id).length;
-    return `<article class="archive-card" data-archive-id="${t.id}">
-      <h3>${esc(t.text)}</h3>
-      <p>${esc(fmtShort(t.date))} · Автор: ${esc(t.author||'')} · смена ${esc(t.shift||'')}</p>${restoredLine(t)}
-      <p>Удалена: ${esc(fmtShort(t.archivedAt))} · ${esc(t.archivedBy||'')} · смена ${esc(t.archivedShift||'')}</p>${t.assignee?`<p>👤 Исполнитель: ${esc(t.assignee)}</p>`:''}${(t.attachments||[]).length?`<div class="archive-attach">${attachmentItemsHtml(t.attachments)}</div>`:''}
-      <p>Статус до удаления: <b>${esc(t.archivedFromStatus||t.status||'')}</b></p>
-      <div class="archive-actions"><button type="button" class="restore" data-restore="${t.id}">↻ Восстановить</button></div>
-      <details class="archive-history" data-hist-task="${esc(t.id)}"><summary>Показать полную историю (${histCount})</summary></details>
-    </article>`;
-  }).join('')}</div>${moreButtonHtml('archive',shown.length,items.length)}` : '<div class="empty">Архив пока пуст</div>';
-}
-
-let restoreId=null;
-function openRestore(id){
-  let task=(db.archive||[]).find(x=>String(x.id)===String(id)); if(!task)return;
-  restoreId=id;
-  $('restoreTaskName').textContent=task.text;
-  let hasDeadline=!!task.deadline;
-  $('restoreDeadlineWrap').style.display=hasDeadline?'block':'none';
-  $('restoreDeadline').required=hasDeadline;
-  $('restoreDeadline').value='';
-  $('restoreHint').textContent=hasDeadline?'У задачи был дедлайн. При восстановлении задайте новый срок.':'У задачи не было дедлайна — она будет восстановлена без срока.';
-  $('restoreDlg').showModal();
-}
-$('restoreClose').onclick=()=>$('restoreDlg').close();
-$('restoreCancel').onclick=()=>$('restoreDlg').close();
-$('restoreForm').onsubmit=e=>{e.preventDefault();inBatch(()=>submitRestoreForm());};
-function submitRestoreForm(){
-  if(!restoreId)return;
-  if(SHARED_MODE){pullRemoteChanges();if(!(db.archive||[]).some(x=>String(x.id)===String(restoreId))){$('restoreDlg').close();restoreId=null;toast('Эту задачу уже восстановил или удалил другой технолог.');return;}}
-  let idx=(db.archive||[]).findIndex(x=>String(x.id)===String(restoreId)); if(idx<0)return;
-  let task=db.archive[idx],n=now(),newDeadline=task.deadline?$('restoreDeadline').value:'';
-  if(task.deadline&&!newDeadline)return;
-  task.status='В работе';
-  task.deadline=newDeadline;
-  task.deadlineStoppedAt='';
-  task.toShift=null;
-  // 1.7.4: дата создания остаётся прежней, восстановление видно отдельной строкой.
-  task.restoredAt=n.iso;
-  task.restoredBy=technologist;
-  task.restoredShift=shift;
-  task.holderShift=shift;
-  task.lastActionBy=technologist;
-  task.lastActionShift=shift;
-  task.lastActionAt=n.iso;
-  delete task.archivedAt; delete task.archivedBy; delete task.archivedShift; delete task.archivedFromStatus;
-  db.archive.splice(idx,1);
-  db.tasks.unshift(task);
-  logEvent(task,'Задача восстановлена',`Восстановил: ${technologist}, смена ${shift}. Новый рабочий цикл начат ${n.short}.${newDeadline?` Новый срок: ${fmtDeadlineValue(newDeadline)}.`:''}`);
-  save();$('restoreDlg').close();restoreId=null;render();renderHistory();renderStats();renderArchive();syncArchiveClearState();
-}
-
-$('archive').onclick=e=>{
-  let r=e.target.closest('[data-restore]');
-  if(r)openRestore(r.dataset.restore);
-};
 
 // ---------- 1.7.3: приёмка по одной, возврат, «Принять все», непринятые передачи ----------
 // Когда смена-получатель задачи начинает (или начала) работать после передачи.
@@ -1327,44 +1178,6 @@ function historyMiniHtml(hist,withDeadline){
 function moreButtonHtml(kind,shown,total){
   return total>shown?`<div class="list-more"><button type="button" class="list-more-btn" data-more="${kind}">Ещё ${Math.min(PAGE_SIZE,total-shown)} из ${total-shown}</button></div>`:'';
 }
-function renderHistory(){
-  let q=($('historySearch')?.value||'').trim().toLowerCase();
-  if(q!==historyQuery){historyQuery=q;historyLimit=PAGE_SIZE;}
-  let archivedIds=new Set([...(db.archive||[]).map(t=>String(t.id)),...(db.clearedArchiveIds||[]).map(String)]);
-  let groups=[];
-  for(const [id,hist] of historyGroups()){
-    if(archivedIds.has(id)||id.startsWith('__'))continue;   // служебные: «Ознакомлен», журнал смены
-    if(q&&!String(hist[0].text||'').toLowerCase().includes(q))continue;
-    groups.push(hist);
-  }
-  const shown=groups.slice(0,historyLimit);
-  $('history').innerHTML=groups.length
-    ? `<div class="archive-grid">${shown.map(hist=>{
-        let latest=hist[0];
-        return `<article class="archive-card history-task-card">
-          <h3>${esc(latest.text)}</h3>
-          <p><b>Последнее изменение:</b> ${esc(latest.action)}</p>
-          <p>${esc(fmtShort(latest.when))} · ${esc(latest.author||'')} · смена ${esc(latest.shift||'')}</p>
-          <p>${esc(latest.details||'')}</p>
-          ${historyCardDeadlineHtml(latest)}
-          <details class="archive-history" data-hist-task="${esc(latest.taskId)}" data-hist-deadline="1"><summary>Показать полную историю (${hist.length})</summary></details>
-        </article>`;
-      }).join('')}</div>${moreButtonHtml('history',shown.length,groups.length)}`
-    : '<div class="empty">История пока пуста</div>';
-}
-// Полная история подставляется при первом раскрытии карточки.
-function fillHistoryDetails(e){
-  const d=e.target;
-  if(!(d instanceof HTMLDetailsElement)||!d.open||d.dataset.filled||!d.dataset.histTask)return;
-  d.dataset.filled='1';
-  d.insertAdjacentHTML('beforeend',historyMiniHtml(taskHistoryNewestFirst(d.dataset.histTask),!!d.dataset.histDeadline));
-}
-['history','archive'].forEach(id=>$(id)?.addEventListener('toggle',fillHistoryDetails,true));
-document.addEventListener('click',e=>{
-  const b=e.target.closest('[data-more]');if(!b)return;
-  if(b.dataset.more==='history'){historyLimit+=PAGE_SIZE;renderHistory();}
-  if(b.dataset.more==='archive'){archiveLimit+=PAGE_SIZE;renderArchive();}
-});
 
 let statsPeriod='7d';
 // 1.7.7: бригада (п. 47) и запоминание выбора (п. 51) — личные настройки, у каждого технолога свои.
@@ -1470,7 +1283,6 @@ function openStatsList(key){
   $('statsListDlg').showModal();
 }
 // Склонение по числу: 1 минута, 2 минуты, 5 минут, 11 минут, 21 минута (1.7.9 — во всех надписях).
-function plural(n,one,few,many){const m10=n%10,m100=n%100;return m10===1&&m100!==11?one:m10>=2&&m10<=4&&(m100<12||m100>14)?few:many;}
 function openStatsTask(id){
   const x=statsTaskWhere(id);if(!x||x.where==='gone')return;
   $('statsListDlg').close();
@@ -1648,6 +1460,10 @@ function renderStats(){
 }
 
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  if(b.dataset.screen==='health'&&!canOpenHealthScreen()){
+    document.querySelector('nav [data-screen="tasks"]')?.click();
+    return;
+  }
   document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));
   b.classList.add('active');
   document.querySelectorAll('.screen').forEach(x=>x.classList.remove('active'));
@@ -1656,13 +1472,13 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   if(b.dataset.screen==='stats')renderStats();
   if(b.dataset.screen==='archive')renderArchive();
   if(b.dataset.screen==='settings')refreshAttachInfo();
+  if(b.dataset.screen==='health'){refreshAllBackupData?.().then(()=>window.grassHealthAfterRefresh?.());}
 });
 ['search','priorityFilter','shiftFilter','techFilter'].forEach(id=>{
   let el=$(id);
   if(el)el.addEventListener(el.tagName==='INPUT'&&el.type==='text'?'input':'change',render);
 });
 
-$('historySearch')?.addEventListener('input',renderHistory);
 
 document.querySelectorAll('.dash-card[data-dash-filter]').forEach(card=>{
   const applyDashboardFilter=()=>{
@@ -1750,7 +1566,6 @@ $('handoverWarn')?.addEventListener('change',()=>{setViewPref('handoverWarn',$('
 if($('escalationHours')){$('escalationHours').value=String(escalationHours);$('escalationHours').addEventListener('change',()=>{escalationHours=Number($('escalationHours').value)||2;grassStorage.setItem('escalationHours',String(escalationHours));render();});}
 autoArchiveDaysSelect?.addEventListener('change',()=>{autoArchiveDays=Number(autoArchiveDaysSelect.value);if(![7,14,30].includes(autoArchiveDays))autoArchiveDays=7;grassStorage.setItem('autoArchiveDays',String(autoArchiveDays));if(autoArchiveCompleted()){render();renderHistory();renderStats();renderArchive();}});
 syncAutoArchiveSettings();
-autoArchiveCompleted();
 
 
 const updateStatus=$('updateStatus'),checkUpdateBtn=$('checkUpdateBtn'),installUpdateBtn=$('installUpdateBtn');
@@ -1776,10 +1591,25 @@ function fillSharedInfo(info){
   fillMirrorInfo(info);
   if($('dbInfoMode'))$('dbInfoMode').textContent=info?.shared?'Общая база (терминал)':'Личная база на этом компьютере';
   fillBackupCheck(info?.backupCheck);
+  if($('dbInfoOsUser'))$('dbInfoOsUser').textContent=info?.osUser||'—';
+  if($('dbInfoFreeDisk'))$('dbInfoFreeDisk').textContent=info?.freeDiskMb!=null?`${info.freeDiskMb} МБ`:'—';
+  if($('dbInfoConfigPath'))$('dbInfoConfigPath').textContent=info?.configPath||'—';
+  if($('dbInfoHealthAt'))$('dbInfoHealthAt').textContent=info?.health?.at?formatDateTimeIso(info.health.at):'—';
+  if($('dbInfoAdminRole')){
+    const admin=!!info?.admin,enforced=!!info?.adminsEnforced;
+    $('dbInfoAdminRole').textContent=enforced?(admin?'Администратор':'Технолог'):'Личный режим';
+  }
+  window.grassHealthAfterRefresh?.(info);
   const box=$('dbInfoSessions');if(!box)return;
-  if(!info?.shared){box.textContent='—';return;}
+  if(!info?.shared){
+    const tech=technologist||grassStorage.getItem('technologist')||'технолог не выбран';
+    box.textContent=`1 · ${tech} (этот сеанс на этом компьютере)`;
+    return;
+  }
   const list=Array.isArray(info.sessions)?info.sessions:[];
-  box.textContent=list.length?list.map(s=>`${s.technologist||'технолог не выбран'} (${s.osUser||'—'}, ${s.site==='VOLZHSKY'?'Волжский':'Ахтуба'}${s.version?', версия '+s.version:''})`).join(', '):'больше никого';
+  const n=list.length;
+  const who=list.map(s=>`${s.technologist||'технолог не выбран'} (${s.osUser||'—'}, ${s.site==='VOLZHSKY'?'Волжский':'Ахтуба'}${s.version?', версия '+s.version:''})`).join(', ');
+  box.textContent=n?`${n} · ${who}`:'1 · только вы (других окон не видно)';
 }
 // 1.7.11: цела ли последняя резервная копия (проверка раз в сутки после дневной копии и по кнопке)
 function fillBackupCheck(bc){
@@ -1956,7 +1786,8 @@ $('restoreDbConfirm')?.addEventListener('click',async()=>{
   const file=restoreDbFile;$('restoreDbConfirm').disabled=true;
   try{
     const r=await window.grassAdmin?.restoreBackup(file);
-    if(r?.ok){closeRestoreDbDialog();setUpdateStatus(`База восстановлена из ${r.name}. Перезагружаем приложение…`);setTimeout(()=>location.reload(),500)}else{setUpdateStatus(r?.error||'Восстановление не выполнено.')}
+    if(r?.ok){closeRestoreDbDialog();const okMsg=`База восстановлена из ${r.name}. Перезагружаем приложение…`;setUpdateStatus(okMsg);if(backupStatus)backupStatus.textContent=okMsg;setTimeout(()=>location.reload(),500)}
+    else{const err=r?.error||'Восстановление не выполнено.';setUpdateStatus(err);if(backupStatus)backupStatus.textContent=err;}
   }catch(e){console.error('GRASS restore failed:',e);setUpdateStatus('Восстановление не выполнено.')}finally{$('restoreDbConfirm').disabled=false;restoreDbFile=null}
 });
 restoreDbDlg?.addEventListener('click',e=>{if(e.target===restoreDbDlg)closeRestoreDbDialog()});
@@ -1981,30 +1812,48 @@ $('mirrorClear')?.addEventListener('click',async()=>{const w=grassStorage.setIte
 // 1.7.3: проверка базы раз в день — при проблеме жёлтая плашка с переходом к восстановлению.
 function openRestoreFlow(){
   $('grass-load-error')?.remove();
-  document.querySelector('nav [data-screen="settings"]')?.click();
+  if(typeof window.grassOpenHealthScreen==='function')window.grassOpenHealthScreen();
+  else document.querySelector('nav [data-screen="health"]')?.click();
   restoreFromBackupBtn?.click();
 }
+window.grassHealthRefresh=refreshAllBackupData;
 document.addEventListener('click',e=>{if(e.target.closest('[data-open-restore]'))openRestoreFlow();});
+function canOpenHealthScreen(){
+  return true;
+}
+function canAdminRestore(info){
+  const m=info||(()=>{try{return grassStorage.mode?.();}catch(_){return {};}})();
+  return !m.adminsEnforced||!!m.admin;
+}
 function showHealthBar(h){
   if(dbLoadError)return;   // база не прочиталась — восстановление уже предложено на весь экран
   if(!h||h.ok!==false||!Array.isArray(h.problems))return;
+  const adminRestore=canAdminRestore();
   let el=$('grass-health');
   if(!el){
     el=document.createElement('div');el.id='grass-health';
-    el.innerHTML='<span></span><button type="button" data-open-restore>↻ Восстановить из копии</button><button type="button" data-health-close>×</button>';
+    el.innerHTML='<span></span><button type="button" data-open-restore hidden>↻ Восстановить из копии</button><button type="button" data-health-close>×</button>';
     el.querySelector('[data-health-close]').onclick=()=>{el.hidden=true;};
     document.body.appendChild(el);
   }
-  el.querySelector('span').textContent='⚠ '+h.problems.join(' · ');el.hidden=false;
+  const restoreBtn=el.querySelector('[data-open-restore]');
+  if(restoreBtn){
+    restoreBtn.hidden=!adminRestore;
+    restoreBtn.textContent='↻ Восстановить из копии';
+  }
+  const suffix=adminRestore?'': ' Сообщите администратору программы.';
+  el.querySelector('span').textContent='⚠ '+h.problems.join(' · ')+suffix;
+  el.hidden=false;
 }
+window.grassCanOpenHealthScreen=canOpenHealthScreen;
 (()=>{let h=null;try{h=grassStorage.health?.();}catch(_){}showHealthBar(h);})();
 // 1.7.11: проверка копии прошла во время работы — плашка сразу, а не со следующего запуска
 window.grassAdmin?.onUpdateStatus?.(payload=>{if(payload?.state==='health'){showHealthBar(payload.health);refreshDatabaseInfo?.();}});
 
 function clock(){autoShiftSync();let n=now();let parts=n.ds.split('.');let months=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];$('dateMain').textContent=n.ds;$('dateSub').textContent='';$('weekdayName').textContent=n.weekday;let wd=n.d.getDay();wd=wd===0?6:wd-1;let dots='';for(let i=0;i<7;i++)dots+=`<i class="${i===wd?'active':''}"></i>`;$('weekdayDots').innerHTML=dots;document.querySelectorAll('.weekday-labels span').forEach((el,i)=>el.classList.toggle('active',i===wd));$('time').textContent=n.ts;renderShiftInfo();renderNearestTask()}
-loadViewPrefs();clock();setInterval(clock,1000);setInterval(()=>{if(autoArchiveCompleted()){render();renderHistory();renderStats();renderArchive();syncArchiveClearState();}},60000);syncArchiveClearState();render();checkClock();setInterval(checkClock,30000);   // 1.7.9: проверка часов
-$('nearestTask')?.addEventListener('click',()=>{const id=$('nearestTask').dataset.taskId;if(id)openDlg(id)});renderHistory();renderStats();renderArchive();
-maybeAutoSummary();   // только при открытии программы: у работающей смены, которая задержалась, сводка не выскакивает
+loadViewPrefs();clock();setInterval(clock,1000);setInterval(()=>{if(autoArchiveCompleted()){render();renderHistory();renderStats();renderArchive();syncArchiveClearState();}},60000);syncArchiveClearState();checkClock();setInterval(checkClock,30000);   // 1.7.9: проверка часов
+$('nearestTask')?.addEventListener('click',()=>{const id=$('nearestTask').dataset.taskId;if(id)openDlg(id)});
+// 1.7.14: первый render() — в ui-handover.js после всех ui-модулей.
 if(SHARED_MODE){
   let sessionTech=null;
   const syncTick=()=>{

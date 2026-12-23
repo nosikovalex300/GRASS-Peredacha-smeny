@@ -1,5 +1,7 @@
 # Тесты GRASS «Передача смены»
 
+Установка общей базы для ИТ: [docs/ADMIN-IT.md](../docs/ADMIN-IT.md).
+
 ## 1. Логика (быстро, нужен только Node.js)
 
 ```
@@ -18,6 +20,13 @@ npm test
 Нужно: Node.js 22+, Python 3.10+, `pip install playwright` и `python -m playwright install chromium`.
 
 ```
+python -u dev-tests/e2e/tests_e2e.py .                     # все тесты, прогресс в консоли
+python -u dev-tests/e2e/tests_e2e.py . --headed --slowmo 80   # то же, но окно Chromium на экране
+.\dev-tests\run-e2e-visible.ps1 -Filter d01               # отдельное окно PowerShell + видимый браузер
+.\dev-tests\run-app-visible.ps1                           # настоящий Electron (npm start), отдельное окно
+npm run test:e2e
+npm run test:e2e:visible
+
 python dev-tests/e2e/tests_e2e.py .                        # все R/B/F-тесты
 python dev-tests/e2e/tests_e2e.py . b07                    # один тест по имени
 python dev-tests/e2e/tests_e2e.py . M                      # только общая база (1.7.2)

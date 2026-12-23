@@ -1,0 +1,14 @@
+---
+description: E2e и проверки на стенде — запускать с видимым окном для пользователя
+globs:
+alwaysApply: true
+---
+
+При полном или частичном прогоне e2e на этом проекте по умолчанию запускать **видимый** режим, чтобы пользователь видел окно на экране:
+
+- `powershell -NoProfile -ExecutionPolicy Bypass -File dev-tests/run-e2e-visible.ps1` (опционально `-Filter …`, `-SlowMo 80`)
+- или `python -u dev-tests/e2e/tests_e2e.py . --headed --slowmo 80`
+
+Не использовать только headless-прогон, если пользователь явно не попросил «быстро / без окна / в фоне».
+
+Для ручной проверки Electron: `dev-tests/run-app-visible.ps1`.

@@ -68,6 +68,12 @@ def window_rect(h):
     return r.left, r.top, r.right - r.left, r.bottom - r.top
 
 
+def go_health(page):
+    """1.7.13+: копии и сведения о базе — на экране «Здоровье»."""
+    page.click('nav [data-screen="health"]')
+    page.wait_for_selector('#screen-health.active')
+
+
 def profile_snapshot():
     snap = {}
     for root, _, files in os.walk(REAL_PROFILE):
@@ -254,7 +260,7 @@ def main():
             L.shot('03_после_перезапуска')
 
         def s3():
-            L.page.click('nav [data-screen="settings"]')
+            go_health(L.page)
             L.page.click('#createBackupBtn')
             L.page.wait_for_function("document.getElementById('backupStatus').textContent.includes('Создано')", timeout=15000)
             st['backup'] = L.page.inner_text('#backupStatus').replace('Создано:', '').strip()
@@ -277,7 +283,7 @@ def main():
 
         def s4():
             L.create_task('Пропадёт после восстановления')
-            L.page.click('nav [data-screen="settings"]')
+            go_health(L.page)
             L.page.click('#restoreFromBackupBtn')
             L.page.wait_for_selector('#restoreDbDlg[open]')
             L.page.select_option('#restoreDbSelect', st['backup'])
@@ -294,9 +300,19 @@ def main():
             for i, (scr, label) in enumerate(screens):
                 L.page.click(f'nav [data-screen="{scr}"]')
                 L.shot(f'08_{i + 1}_{label}')
-            L.page.click('nav [data-screen="settings"]')
+            go_health(L.page)
             assert L.page.inner_text('#dbInfoVersion').strip() == VERSION, L.page.inner_text('#dbInfoVersion')
             assert not L.errors, L.errors[:3]
+
+        def s8():
+            """Планшеты: вкладка и журнал на смену."""
+            p = L.page
+            p.click('nav [data-screen="tablets"]')
+            p.wait_for_selector('#tabletsList .tablets-row')
+            assert p.locator('#tabletsList .tablets-row').count() == 10
+            L.shot('13_планшеты')
+            go_health(p)
+            assert p.is_visible('#createBackupBtn')
 
         def s6():
             """1.7.11: подпункты, объявление, «Слежу», проверка копии в «Состоянии», «Что нового»."""
@@ -319,9 +335,9 @@ def main():
             card = p.locator('#tasks .task').first.inner_text()
             assert '☑ 1/2' in card and '👁' in card, card
             L.shot('10_объявление_и_значки')
-            p.click('nav [data-screen="settings"]'); p.click('#checkBackupBtn')
+            go_health(p); p.click('#checkBackupBtn')
             p.wait_for_function("document.getElementById('dbInfoBackupCheck').textContent.startsWith('✓')", timeout=15000)
-            p.locator('.stage4-data-card').screenshot(path=os.path.join(SHOTS, '11_состояние_проверка_копии.png'))
+            p.locator('#screen-health .stage4-data-card').screenshot(path=os.path.join(SHOTS, '11_состояние_проверка_копии.png'))
             L.close(); L.launch()                                     # после перезапуска всё на месте
             assert L.ev("db.tasks[0].subtasks.length") == 2 and L.page.is_visible('#announceBar')
             L.ev("localStorage.removeItem('grass_whatsnew_seen')")    # как после обновления с прошлой версии
@@ -414,7 +430,8 @@ def main():
                 ('4. Восстановление копии из Настроек', s4),
                 ('5. Все экраны, версия в Настройках, ошибок JS нет', s5),
                 ('6. Новое в 1.7.11: подпункты, объявление, «Слежу», проверка копии, «Что нового»', s6),
-                ('7. 1.7.12: учётка в истории, песочница и CSP, предохранители exe, подмена app.asar, тестовые переменные', s7)]
+                ('7. 1.7.12: учётка в истории, песочница и CSP, предохранители exe, подмена app.asar, тестовые переменные', s7),
+                ('8. 1.7.14: планшеты и экран «Здоровье»', s8)]
         ok = True
         for name, fn in plan:                      # следующий сценарий опирается на предыдущий — после сбоя дальше не идём
             if not step(name, fn):

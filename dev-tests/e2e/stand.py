@@ -95,7 +95,18 @@ class Stand:
                 self.proc.wait(5)
             except subprocess.TimeoutExpired:
                 self.proc.kill()
-        self.proc = None
+                try:
+                    self.proc.wait(2)
+                except Exception:
+                    pass
+        if self.proc:
+            for stream in (self.proc.stdin, self.proc.stdout, self.proc.stderr):
+                if stream:
+                    try:
+                        stream.close()
+                    except OSError:
+                        pass
+            self.proc = None
 
     def state(self):
         with urllib.request.urlopen(f'http://127.0.0.1:{self.port}/__state') as r:
@@ -232,4 +243,9 @@ class Stand:
             except Exception:
                 pass
         self.stop_main()
-        self.ctx.close()
+        if self.ctx:
+            try:
+                self.ctx.close()
+            except Exception:
+                pass
+            self.ctx = None

@@ -80,6 +80,7 @@ el('bindOk').onclick=()=>{
   grassStorage.setItem('technologist',technologist);
   dlg.close();
   renderTechnologistMenu();renderSettingsTechnologists();loadViewPrefs();render();
+  window.grassSyncHealthNav?.();
 };
 showList();
 dlg.showModal();

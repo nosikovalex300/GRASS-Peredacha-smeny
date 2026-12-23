@@ -1,5 +1,7 @@
 {
   "dataDir": "D:/GRASS/data",
-  "admins": ["Ivanov"],
+  "admins": [
+    "Nosikov"
+  ],
   "backupMirrorDir": "E:/GRASS-mirror"
 }
